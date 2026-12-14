@@ -43,6 +43,41 @@ test("spaced Aadhaar and international Indian phones are masked", () => {
   assert.ok(!r.sanitized.includes("9012"));
   assert.ok(!r.sanitized.includes("9876543210"));
 });
+test("a grouped card number is masked whole, never only its first twelve digits", () => {
+  for (const card of [
+    "4111 1111 1111 1111",
+    "4111-1111-1111-1111",
+    "3782 822463 10005",
+    "3056 930902 5904",
+  ]) {
+    const r = redactPII(`Card ${card}`);
+    assert.ok(!/\d/.test(r.sanitized), card);
+    assert.match(r.sanitized, /\[ID_REDACTED\]/);
+  }
+});
+test("parenthesised and dotted phone numbers are masked", () => {
+  for (const phone of [
+    "(98765) 43210",
+    "+91 (98765) 43210",
+    "(987) 654-3210",
+    "98765.43210",
+  ]) {
+    const r = redactPII(`Call ${phone}`);
+    assert.ok(!/\d/.test(r.sanitized), phone);
+    assert.ok(r.sanitized.includes("[PHONE_REDACTED]"), phone);
+  }
+});
+test("an OTP, PIN or CVV written before its label is masked", () => {
+  for (const message of [
+    "Use 123456 as OTP",
+    "123456 is my OTP",
+    "1234 is the UPI PIN",
+    "123 is the CVV",
+  ]) {
+    const r = redactPII(message);
+    assert.ok(!/\d/.test(r.sanitized), message);
+  }
+});
 test("conflicting UTRs and amounts abstain", () => {
   const r = triage({
     message:

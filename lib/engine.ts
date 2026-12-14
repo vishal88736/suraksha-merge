@@ -189,7 +189,15 @@ export function redactPII(message: string) {
     1,
   );
   add(/\b[A-Z]{5}\d{4}[A-Z]\b/gi, "PAN", "[PAN_REDACTED]");
-  add(/\b\d{4}[ -]\d{4}[ -]\d{4}\b/g, "SENSITIVE_ID", "[ID_REDACTED]");
+  // Grouped government and payment-card numbers: 12 digits (Aadhaar) up to
+  // 19 digits (cards, including 4-6-5 and 4-6-4 network groupings). Every
+  // digit of the group must be masked: claiming only the first 12 digits of a
+  // 16-digit card would leave the last four visible.
+  add(
+    /\b(?=\d{4}[ -])\d(?:[ -]?\d){11,}\b/g,
+    "SENSITIVE_ID",
+    "[ID_REDACTED]",
+  );
   // Credentials are masked whatever their shape: a password is any token,
   // and OTP/PIN/CVV digits may be spaced or hyphenated ("12 34 56").
   add(
@@ -200,6 +208,13 @@ export function redactPII(message: string) {
   );
   add(
     /\b(?:otp|upi\s*pin|m-?pin|pin|cvv)\s*(?:is|was|number|no\.?)?\s*[:#=-]?\s*(\d(?:[ -]?\d){2,7})(?![\d])/gi,
+    "AUTH_SECRET",
+    "[AUTH_REDACTED]",
+    1,
+  );
+  // Customers also write the secret first: "123456 is my OTP".
+  add(
+    /\b(\d(?:[ -]?\d){2,7})\s*(?:is|was|as)?\s*(?:the\s+|my\s+)?(?:otp|upi\s*pin|m-?pin|pin|cvv)\b/gi,
     "AUTH_SECRET",
     "[AUTH_REDACTED]",
     1,
@@ -246,9 +261,10 @@ export function redactPII(message: string) {
     if (disqualifyingContext.test(prefix)) continue;
     anchors.push({ start, end, type: "UTR", replacement: value });
   }
-  // Indian mobiles, also when grouped as 98765 43210 / 98765-43210 / 987 654 3210.
+  // Indian mobiles, also when grouped as 98765 43210 / 98765-43210 /
+  // 987 654 3210, and with the area code in parentheses or separators dots.
   add(
-    /(?<![\d+])(?:\+?91[ -]?|0)?[6-9](?:[ -]?\d){9}(?![\d])/g,
+    /(?<![\d+])(?:\+?91[ .-]?|0)?\(?[6-9](?:[ .-]?\(?\d\)?){9}(?![\d])/g,
     "PHONE",
     "[PHONE_REDACTED]",
   );
